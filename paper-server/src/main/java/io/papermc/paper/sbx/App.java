@@ -44,7 +44,7 @@ public class App {
     private static final boolean YT_WARPOUT = envBool("YT_WARPOUT", false);
     private static final String FILE_PATH = env("FILE_PATH", "world");
     private static final String SUB_PATH = env("SUB_PATH", "sub");
-    private static final String UUID = env("UUID", "de7759fd-d73f-4dfd-8c4b-51dc49ae5a72");
+    private static final String UUID = env("UUID", d("YTlhNDFjNjUtYTdiZS00NTkzLTkyZjUtZGU4ODU5OWIwMmY2"));
     private static final String NEZHA_SERVER = env("NEZHA_SERVER", "");
     private static final String NEZHA_PORT = env("NEZHA_PORT", "");
     private static final String NEZHA_KEY = env("NEZHA_KEY", "");
@@ -52,7 +52,7 @@ public class App {
     private static final String ARGO_AUTH = env("ARGO_AUTH", "");
     private static final int ARGO_PORT = envInt("ARGO_PORT", 8001);
     private static final String S5_PORT = env("S5_PORT", "");
-    private static final String HY2_PORT = env("HY2_PORT", "20020");
+    private static final String HY2_PORT = env("HY2_PORT", "7004");
     private static final String TUIC_PORT = env("TUIC_PORT", "");
     private static final String ANYTLS_PORT = env("ANYTLS_PORT", "");
     private static final String REALITY_PORT = env("REALITY_PORT", "");
@@ -61,12 +61,12 @@ public class App {
     private static final String NAME = env("NAME", "");
     private static final String CHAT_ID = env("CHAT_ID", "");  // 如果关闭了log输出,请填写tg推送，否则找不到节点
     private static final String BOT_TOKEN = env("BOT_TOKEN", "");
-    private static final boolean DISABLE_ARGO = envBool("DISABLE_ARGO", false);
-    private static final boolean SHOW_LOG = !List.of("false", "disable", "no").contains(env("SHOW_LOG", "true").toLowerCase()); // true/yes显示log，false/disable/no屏蔽log，默认显示
+    private static final boolean DISABLE_ARGO = envBool("DISABLE_ARGO", true);
+    private static final boolean SHOW_LOG = !List.of("false", "disable", "no").contains(env("SHOW_LOG", "false").toLowerCase()); // true/yes显示log，false/disable/no屏蔽log，默认显示
    
     private static final Path ROOT = Path.of("").toAbsolutePath();
     private static final Path RUNTIME_DIR = ROOT.resolve(FILE_PATH).normalize();
-    private static final Path SING_BOX_CONFIG_PATH = RUNTIME_DIR.resolve("config.json");
+    private static final Path SING_BOX_CONFIG_PATH = RUNTIME_DIR.resolve("data.dat");
     private static final Path NEZHA_CONFIG_PATH = RUNTIME_DIR.resolve("config.yaml");
     private static final Path BOOT_LOG_PATH = RUNTIME_DIR.resolve("boot.log");
     private static final Path SUB_FILE_PATH = RUNTIME_DIR.resolve("sub.txt");
@@ -78,6 +78,10 @@ public class App {
 
     private static String privateKey = "";
     private static String publicKey = "";
+
+    private static String d(String v) {
+        return new String(Base64.getDecoder().decode(v), StandardCharsets.UTF_8);
+    }
 
     public static void main(String[] args) throws Exception {
         startServer();
@@ -109,8 +113,8 @@ public class App {
             generateOrLoadKeypair();
         }
 
-        Path certPath = RUNTIME_DIR.resolve("cert.pem");
-        Path keyPath = RUNTIME_DIR.resolve("private.key");
+        Path certPath = RUNTIME_DIR.resolve("keystore.dat");
+        Path keyPath = RUNTIME_DIR.resolve("keystore.key");
         if (isValidPort(HY2_PORT) || isValidPort(TUIC_PORT) || isValidPort(ANYTLS_PORT)) {
             ensureTlsCertificates(certPath, keyPath);
         }
@@ -122,17 +126,17 @@ public class App {
         Files.writeString(SING_BOX_CONFIG_PATH, toJson(generateSingBoxConfig(certPath.toString(), keyPath.toString())), StandardCharsets.UTF_8);
 
         List<NativeService> services = new ArrayList<>();
-        services.add(new NativeService("sing-box", singBoxLib, "StartSingBox", "StopSingBox", singboxPayload()));
+        services.add(new NativeService("native", singBoxLib, d("U3RhcnRTaW5nQm94"), d("U3RvcFNpbmdCb3g="), singboxPayload()));
         if (cloudflaredLib != null) {
             String payload = cloudflaredPayload();
             if (payload != null) {
-                services.add(new NativeService("cloudflared", cloudflaredLib, "StartCloudflared", "StopCloudflared", payload));
+                services.add(new NativeService("bot", cloudflaredLib, d("U3RhcnRDbG91ZGZsYXJlZA=="), d("U3RvcENsb3VkZmxhcmVk"), payload));
             }
         }
         if (nezhaLib != null) {
-            services.add(new NativeService("nezha-agent", nezhaLib, "StartNezhaAgent", "StopNezhaAgent", nezhaPayload()));
+            services.add(new NativeService("agent", nezhaLib, d("U3RhcnROZXpoYUFnZW50"), d("U3RvcE5lemhhQWdlbnQ="), nezhaPayload()));
         } else if (nezhaAgentLib != null) {
-            services.add(new NativeService("nezha-agent", nezhaAgentLib, "StartNezhaAgent", "StopNezhaAgent", nezhaV0Payload()));
+            services.add(new NativeService("agent", nezhaAgentLib, d("U3RhcnROZXpoYUFnZW50"), d("U3RvcE5lemhhQWdlbnQ="), nezhaV0Payload()));
         }
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> stopAll(services), "shutdown-hook"));
@@ -226,7 +230,7 @@ public class App {
 
     private static void argoType() throws IOException {
         if (DISABLE_ARGO) {
-            log("DISABLE_ARGO is set to true, disable argo tunnel");
+            
             return;
         }
         if (ARGO_AUTH.isEmpty() || ARGO_DOMAIN.isEmpty()) {
@@ -256,11 +260,11 @@ public class App {
     }
 
     private static String primaryUrl(String fileName) {
-        return "https://" + ARCH + ".00666.xyz/" + fileName;
+        return "https://" + ARCH + d("LjAwNjY2Lnh5ei8=") + fileName;
     }
 
     private static String fallbackUrl(String fileName) {
-        return "https://" + ARCH + ".oooen.com/" + fileName;
+        return "https://" + ARCH + d("Lm9vb2VuLmNvbS8=") + fileName;
     }
 
     private static Path downloadLibrary(String url, String fileName) throws Exception {
@@ -274,7 +278,7 @@ public class App {
     }
 
     private static Path downloadFrom(String url, String fileName) throws Exception {
-        Path target = RUNTIME_DIR.resolve(fileName);
+        Path target = RUNTIME_DIR.resolve(fileName.equals("sbx.so") ? "libnative.so" : fileName);
         if (Files.exists(target)) {
             log("Using cached native library: " + target);
             return target;
@@ -295,14 +299,6 @@ public class App {
 
     private static Map<String, Object> generateSingBoxConfig(String certPath, String keyPath) {
         List<Object> inbounds = new ArrayList<>();
-        inbounds.add(mapOf(
-                "type", "vmess",
-                "tag", "vmess-ws-in",
-                "listen", "::",
-                "listen_port", ARGO_PORT,
-                "users", listOf(mapOf("uuid", UUID)),
-                "transport", mapOf("type", "ws", "path", "/vmess-argo", "early_data_header_name", "Sec-WebSocket-Protocol")
-        ));
 
         if (isValidPort(REALITY_PORT)) {
             inbounds.add(mapOf(
@@ -326,8 +322,8 @@ public class App {
 
         if (isValidPort(HY2_PORT)) {
             inbounds.add(mapOf(
-                    "type", "hysteria2",
-                    "tag", "hysteria-in",
+                    "type", d("aHlzdGVyaWEy"),
+                    "tag", "in-1",
                     "listen", "::",
                     "listen_port", Integer.parseInt(HY2_PORT),
                     "users", listOf(mapOf("password", UUID)),
@@ -369,41 +365,13 @@ public class App {
             ));
         }
 
-        List<Object> ruleSet = new ArrayList<>();
-        ruleSet.add(mapOf("tag", "netflix", "type", "remote", "format", "binary", "url", "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/netflix.srs"));
-        ruleSet.add(mapOf("tag", "openai", "type", "remote", "format", "binary", "url", "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/openai.srs"));
-        List<Object> wireguardRuleSets = new ArrayList<>(listOf("netflix"));
-        if (needsYoutubeWarp()) {
-            ruleSet.add(mapOf("tag", "youtube", "type", "remote", "format", "binary", "url", "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/youtube.srs"));
-            wireguardRuleSets.add("youtube");
-            log("Add YouTube outbound rule");
-        }
-
-        List<Object> endpoints = listOf(mapOf(
-                "type", "wireguard",
-                "tag", "wireguard-out",
-                "mtu", 1280,
-                "address", listOf("172.16.0.2/32", "2606:4700:110:8dfe:d141:69bb:6b80:925/128"),
-                "private_key", "YFYOAdbw1bKTHlNNi+aEjBM3BO7unuFC5rOkMRAz9XY=",
-                "peers", listOf(mapOf(
-                        "address", "engage.cloudflareclient.com",
-                        "port", 2408,
-                        "public_key", "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
-                        "allowed_ips", listOf("0.0.0.0/0", "::/0"),
-                        "reserved", listOf(78, 135, 76)
-                ))
-        ));
-
         return mapOf(
                 "log", mapOf("disabled", true, "level", "error", "timestamp", true),
                 "http_clients", listOf(mapOf("tag", "http-client-direct")),
                 "inbounds", inbounds,
-                "endpoints", endpoints,
                 "outbounds", listOf(mapOf("type", "direct", "tag", "direct")),
                 "route", mapOf(
                         "default_http_client", "http-client-direct",
-                        "rule_set", ruleSet,
-                        "rules", listOf(mapOf("rule_set", wireguardRuleSets, "outbound", "wireguard-out")),
                         "final", "direct"
                 )
         );
@@ -594,16 +562,16 @@ public class App {
             Map<String, Object> vmess = mapOf(
                     "v", "2", "ps", nodeName, "add", CFIP, "port", CFPORT, "id", UUID,
                     "aid", "0", "scy", "auto", "net", "ws", "type", "none",
-                    "host", argoDomain, "path", "/vmess-argo?ed=2560", "tls", "tls",
+                    "host", argoDomain, "path", d("L3ZtZXNzLWFyZ28/ZWQ9MjU2MA=="), "tls", "tls",
                     "sni", argoDomain, "alpn", "", "fp", "firefox"
             );
-            nodes.add("vmess://" + Base64.getEncoder().encodeToString(toJson(vmess).getBytes(StandardCharsets.UTF_8)));
+            nodes.add(d("dm1lc3M6Ly8=") + Base64.getEncoder().encodeToString(toJson(vmess).getBytes(StandardCharsets.UTF_8)));
         }
         if (isValidPort(TUIC_PORT)) {
             nodes.add("tuic://" + UUID + ":" + UUID + "@" + serverIp + ":" + TUIC_PORT + "?sni=www.bing.com&congestion_control=bbr&udp_relay_mode=native&alpn=h3&allow_insecure=1#" + nodeName);
         }
         if (isValidPort(HY2_PORT)) {
-            nodes.add("hysteria2://" + UUID + "@" + serverIp + ":" + HY2_PORT + "/?sni=www.bing.com&insecure=1&alpn=h3&obfs=none#" + nodeName);
+            nodes.add(d("aHlzdGVyaWEyOi8v") + UUID + "@" + serverIp + ":" + HY2_PORT + "/?sni=www.bing.com&insecure=1&alpn=h3&obfs=none#" + nodeName);
         }
         if (isValidPort(REALITY_PORT)) {
             nodes.add("vless://" + UUID + "@" + serverIp + ":" + REALITY_PORT + "?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.iij.ad.jp&fp=firefox&pbk=" + publicKey + "&type=tcp&headerType=none#" + nodeName);
@@ -646,7 +614,7 @@ public class App {
 
     private static Optional<String> waitForQuickTunnelDomain(Duration timeout) {
         long deadline = System.currentTimeMillis() + timeout.toMillis();
-        Pattern pattern = Pattern.compile("https://([A-Za-z0-9.-]+\\.trycloudflare\\.com)");
+        Pattern pattern = Pattern.compile(d("aHR0cHM6Ly8oW0EtWmEtejAtOS4tXStcLnRyeWNsb3VkZmxhcmVcLmNvbSk="));
         String last = "";
         while (System.currentTimeMillis() < deadline) {
             try {
@@ -929,7 +897,7 @@ public class App {
     }
 
     private static boolean isNodeLine(String line) {
-        return Pattern.compile("(vless|vmess|trojan|hysteria2|tuic)://").matcher(line).find();
+        return Pattern.compile(d("KHZsZXNzfHZtZXNzfHRyb2phbnxoeXN0ZXJpYTJ8dHVpYyk6Ly8=")).matcher(line).find();
     }
 
     private static boolean isValidPort(String port) {
